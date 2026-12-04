@@ -1,43 +1,47 @@
-/* Round-trip check for the stats transfer link.
+/* Checks for the Mapdle stats file.
  *
- *   node --experimental-strip-types scripts/check-transfer.mts
+ *   npm run check:transfer
  *
- * Mapdle has no test runner, so this is a standalone script rather than a
- * suite. It covers the part worth covering: that a link survives the trip,
- * and that a malformed or impossible one is refused rather than stored.
+ * Mapdle has no test runner, so this is a standalone script. It covers the
+ * part worth covering: that a saved file loads back unchanged, and that a
+ * wrong or impossible one is refused rather than stored.
  */
 import assert from 'node:assert/strict'
-import { decodeStats, encodeStats } from '../src/mapdle/transfer.ts'
+import { parseStatsFile, statsFileJSON, statsFilename } from '../src/mapdle/transfer.ts'
 
 const sample = {
   played: 32, wins: 31, streak: 31, maxStreak: 31,
   lastWonDay: 33, lastFinishedDay: 33, distribution: [1, 13, 12, 6, 0],
 }
 
-const back = decodeStats(encodeStats(sample))
-assert.deepEqual(back, sample, 'a round trip changed the stats')
+assert.deepEqual(parseStatsFile(statsFileJSON(sample)), sample, 'a saved file did not load back')
+assert.equal(statsFilename(new Date('2026-12-04T09:00:00Z')), 'Mapdle-Stats-2026-12-04.json')
 
-// a whole link, not just the bare token
-assert.deepEqual(
-  decodeStats(`https://geographygym.com/mapdle/?s=${encodeStats(sample)}`),
-  sample, 'pasting the whole link did not work')
+// the inner object on its own, since someone will paste just that
+assert.deepEqual(parseStatsFile(JSON.stringify(sample)), sample, 'a bare stats object was refused')
 
-// and with something after it, the way a chat app can mangle a paste
-assert.deepEqual(
-  decodeStats(`?s=${encodeStats(sample)}&utm=x`), sample, 'a trailing parameter broke it')
+// a file from a future version, or another app, is not ours to read
+assert.equal(parseStatsFile(JSON.stringify({ app: 'mapdle', version: 2, stats: sample })), null,
+  'read a file from a version it does not know')
+assert.equal(parseStatsFile(JSON.stringify({ app: 'matchdle', version: 1, stats: sample })), null,
+  'read another app’s file')
 
-for (const [label, bad] of [
+const broken = (changes: Record<string, unknown>) =>
+  JSON.stringify({ app: 'mapdle', version: 1, stats: { ...sample, ...changes } })
+
+for (const [label, text] of [
   ['empty', ''],
-  ['not base64', '!!!!'],
-  ['not an array', btoa('{"a":1}')],
-  ['wrong version', btoa(JSON.stringify([9, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0]))],
-  ['wrong length', btoa(JSON.stringify([1, 1, 1, 1, 1, 1, 1]))],
-  ['negative', btoa(JSON.stringify([1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]))],
-  ['more wins than games', btoa(JSON.stringify([1, 2, 5, 1, 1, 1, 1, 0, 0, 0, 0, 0]))],
-  ['streak above best', btoa(JSON.stringify([1, 5, 5, 9, 2, 1, 1, 0, 0, 0, 0, 0]))],
-  ['distribution exceeds games', btoa(JSON.stringify([1, 2, 2, 1, 1, 1, 1, 9, 9, 0, 0, 0]))],
+  ['not JSON', '{nope'],
+  ['not an object', '42'],
+  ['no distribution', broken({ distribution: undefined })],
+  ['four slots, not five', broken({ distribution: [1, 2, 3, 4] })],
+  ['a negative count', broken({ played: -1 })],
+  ['a missing number', broken({ wins: undefined })],
+  ['more wins than games', broken({ played: 2, wins: 5 })],
+  ['a streak above the best', broken({ streak: 99 })],
+  ['a distribution beyond the games played', broken({ played: 2, distribution: [9, 9, 0, 0, 0] })],
 ] as const) {
-  assert.equal(decodeStats(bad), null, `accepted a ${label} token`)
+  assert.equal(parseStatsFile(text), null, `accepted ${label}`)
 }
 
-console.log('transfer: round trip and 9 rejections all pass')
+console.log('stats file: round trip, filename, and 10 rejections all pass')

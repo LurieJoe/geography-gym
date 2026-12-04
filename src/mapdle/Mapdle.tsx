@@ -3,7 +3,7 @@ import { InteractiveGlobe, type GlobeCoordinate } from '../InteractiveGlobe'
 import {
   BAND_EMOJI, BAND_EMOJI_CB, BAND_WORD, BAND_WORD_CB, MAX_PINS, pinBand, bearingDeg, compass, currentStreak, dayLabel, dayNumber, formatDistance,
   interpolate, loadSaved, msUntilNextDay, newRecord, puzzleForDay, recordFinished, save, shareText, submitPin, winHeadline,
-  type DayRecord, type Saved,
+  type DayRecord, type Saved, type Stats,
 } from './logic'
 import { BADGES, badgeEarnedBy, badgeShareText, earnedBadges, nextBadge, streakTeaser, type Badge } from './badges'
 import { GREEN_KM, YELLOW_KM } from './puzzles'
@@ -15,7 +15,7 @@ import { track } from './analytics'
 import { readSandbox, sandboxSaved } from './sandbox'
 import { MAPDLE_VERSION } from './version'
 import { REGION_KIND, checkInside, preloadRegion } from './regions'
-import { clearIncoming, describeStats, readIncoming, transferLink } from './transfer'
+import { describeStats, downloadStats, parseStatsFile } from './transfer'
 
 /** True on a phone turned sideways (the two-column layout). */
 function isPhoneLandscape() {
@@ -137,8 +137,13 @@ export default function Mapdle() {
   const calloutRef = useRef<HTMLDivElement>(null)
   const [panel, setPanel] = useState<'help' | 'stats' | 'learn' | 'result' | null>(() => (!sandbox && !loadSaved().seenHelp ? 'help' : null)) // seenHelp = "Don’t show on startup" is ticked
   const [notice, setNotice] = useState('')
-  // Stats arriving on the address bar from the player's other device.
-  const [incoming, setIncoming] = useState(() => readIncoming())
+  // Stats read out of a file the player saved on their other device.
+  const [incoming, setIncoming] = useState<Stats | null>(null)
+  const statsFileInput = useRef<HTMLInputElement>(null)
+  /* Its own state rather than `notice`, which only renders inside the result
+   * card -- a message about a file picked from the stats panel would never
+   * have been seen. */
+  const [statsFileError, setStatsFileError] = useState('')
   const [coachIntro, setCoachIntro] = useState(true) // the welcome pop-up of the practice round
   const [coachOff, setCoachOff] = useState(false)
   const [coachSeen, setCoachSeen] = useState<Record<string, boolean>>({})
@@ -607,19 +612,35 @@ export default function Mapdle() {
                   Stats live on this device. Browsers don’t sync site data, so moving
                   to a new phone or laptop means handing them over yourself.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    track('stats_transfer_shared')
-                    void sendShare(
-                      transferLink(saved.stats),
-                      'Link copied. Open it on your other device.',
-                      'Open this link on your other device:',
-                    )
+                <div className="mapdle-actions">
+                  <button
+                    type="button"
+                    onClick={() => { track('stats_saved_to_file'); downloadStats(saved.stats) }}
+                  >
+                    Save my stats to a file
+                  </button>
+                  <button type="button" onClick={() => statsFileInput.current?.click()}>
+                    Load stats from a file
+                  </button>
+                </div>
+                {statsFileError && (
+                  <p className="mapdle-note" role="status">{statsFileError}</p>
+                )}
+                <input
+                  ref={statsFileInput}
+                  type="file"
+                  accept="application/json,.json"
+                  hidden
+                  onChange={async (event) => {
+                    const file = event.target.files?.[0]
+                    // Clear it either way, so picking the same file twice still fires.
+                    event.target.value = ''
+                    if (!file) return
+                    const found = parseStatsFile(await file.text())
+                    setStatsFileError(found ? '' : 'That file does not look like a Mapdle stats file.')
+                    if (found) setIncoming(found)
                   }}
-                >
-                  Move my stats to another device
-                </button>
+                />
               </>
             )}
             <button
@@ -633,14 +654,14 @@ export default function Mapdle() {
         </div>
       )}
       {incoming && (
-        <div className="mapdle-modal" role="dialog" aria-modal="true" aria-label="Move stats to this device">
+        <div className="mapdle-modal" role="dialog" aria-modal="true" aria-label="Load stats onto this device">
           <div className="mapdle-modal-card">
             <h2>Move your stats here?</h2>
             <p className="mapdle-intro">
-              That link carries <strong>{describeStats(incoming)}</strong>. This device has{' '}
+              That file carries <strong>{describeStats(incoming)}</strong>. This device has{' '}
               <strong>{describeStats(saved.stats)}</strong>.
             </p>
-            <p className="mapdle-note">Using the link replaces what is on this device. It cannot be undone.</p>
+            <p className="mapdle-note">Using the file replaces what is on this device. It cannot be undone.</p>
             <div className="mapdle-actions">
               <button
                 type="button"
@@ -649,16 +670,15 @@ export default function Mapdle() {
                   const next = { ...saved, stats: incoming }
                   setSaved(next)
                   save(next)
-                  track('stats_transfer_accepted')
+                  track('stats_loaded_from_file')
                   setIncoming(null)
-                  clearIncoming()
                 }}
               >
-                Use the link
+                Use the file
               </button>
               <button
                 type="button"
-                onClick={() => { setIncoming(null); clearIncoming() }}
+                onClick={() => setIncoming(null)}
               >
                 Keep what is here
               </button>
