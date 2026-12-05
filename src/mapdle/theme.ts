@@ -67,6 +67,39 @@ export function saveColorblind(on: boolean) {
   writeGymPreference('colorblind', on)
 }
 
+// High contrast and text size are accessibility needs, so like color-blind mode
+// they are ONE setting shared with the Gym. Players who never opened the Gym
+// have no Gym profile to write to, so Mapdle keeps its own copy too.
+export type FontSize = 's' | 'm' | 'l' | 'xl'
+const FONT_SIZES: FontSize[] = ['s', 'm', 'l', 'xl']
+const isFontSize = (value: unknown): value is FontSize => FONT_SIZES.includes(value as FontSize)
+
+export function readFontSize(): FontSize {
+  const pref = readGymPreferences()?.fontSize
+  if (isFontSize(pref)) return pref
+  try {
+    const own = localStorage.getItem('mapdle:fontSize')
+    if (isFontSize(own)) return own
+  } catch { /* ignore */ }
+  return 'm'
+}
+
+export function saveFontSize(size: FontSize) {
+  try { localStorage.setItem('mapdle:fontSize', size) } catch { /* ignore */ }
+  writeGymPreference('fontSize', size)
+}
+
+export function readHighContrast(): boolean {
+  const pref = readGymPreferences()?.highContrast
+  if (typeof pref === 'boolean') return pref
+  try { return localStorage.getItem('mapdle:highContrast') === '1' } catch { return false }
+}
+
+export function saveHighContrast(on: boolean) {
+  try { localStorage.setItem('mapdle:highContrast', on ? '1' : '0') } catch { /* ignore */ }
+  writeGymPreference('highContrast', on)
+}
+
 export function applyTheme(mode: ThemeMode) {
   const dark = window.matchMedia('(prefers-color-scheme: dark)').matches
   const root = document.documentElement
@@ -77,7 +110,7 @@ export function applyTheme(mode: ThemeMode) {
   // player's accessibility settings. Same attributes App.tsx sets.
   const prefs = readGymPreferences()
   if (typeof prefs?.accent === 'string') root.setAttribute('data-accent', prefs.accent)
-  if (typeof prefs?.fontSize === 'string') root.setAttribute('data-font-size', prefs.fontSize)
-  root.setAttribute('data-high-contrast', String(prefs?.highContrast === true))
+  root.setAttribute('data-font-size', readFontSize())
+  root.setAttribute('data-high-contrast', String(readHighContrast()))
   root.setAttribute('data-colorblind', String(readColorblind()))
 }

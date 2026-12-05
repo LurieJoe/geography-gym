@@ -7,7 +7,7 @@ import {
 } from './logic'
 import { BADGES, badgeEarnedBy, badgeShareText, earnedBadges, nextBadge, streakTeaser, type Badge } from './badges'
 import { GREEN_KM, YELLOW_KM } from './puzzles'
-import { applyTheme, readThemeMode, saveThemeMode, type ThemeMode } from './theme'
+import { applyTheme, readFontSize, readHighContrast, readThemeMode, saveFontSize, saveHighContrast, saveThemeMode, type FontSize, type ThemeMode } from './theme'
 import { LearnPanel, PRACTICE, practiceKeyFor } from './LearnPanel'
 import { PUZZLE_FACTS } from './puzzleFacts'
 import { REGION_NOTES } from './regionNotes'
@@ -151,6 +151,8 @@ export default function Mapdle() {
   const [checking, setChecking] = useState(false)
   const [globeZoom, setGlobeZoom] = useState<number | undefined>(undefined) // keeps your zoom after each pin
   const [themeMode, setThemeMode] = useState<ThemeMode>(readThemeMode)
+  const [fontSize, setFontSize] = useState<FontSize>(readFontSize)
+  const [highContrast, setHighContrast] = useState<boolean>(readHighContrast)
   const waitingWorker = useServiceWorker()
 
   const record: DayRecord = saved.records[day] ?? newRecord(day)
@@ -192,6 +194,18 @@ export default function Mapdle() {
     const next: ThemeMode = themeMode === 'system' ? 'light' : themeMode === 'light' ? 'dark' : 'system'
     saveThemeMode(next)
     setThemeMode(next)
+  }
+
+  function chooseFontSize(size: FontSize) {
+    saveFontSize(size)
+    setFontSize(size)
+    applyTheme(themeMode)
+  }
+
+  function chooseHighContrast(on: boolean) {
+    saveHighContrast(on)
+    setHighContrast(on)
+    applyTheme(themeMode)
   }
 
   const update = useCallback((next: Saved) => {
@@ -558,6 +572,30 @@ export default function Mapdle() {
                   />
                   <span>Color-blind friendly colors (blue, yellow, and orange)</span>
                 </label>
+                <label className="mapdle-check mapdle-cb-toggle">
+                  <input
+                    type="checkbox"
+                    checked={highContrast}
+                    onChange={(event) => chooseHighContrast(event.target.checked)}
+                  />
+                  <span>High contrast (black and white, with bolder map lines)</span>
+                </label>
+                <div className="mapdle-unit-row">
+                  <span>Text size</span>
+                  <div className="unit-toggle" role="group" aria-label="Text size">
+                    {([['s', 'Small'], ['m', 'Medium'], ['l', 'Large'], ['xl', 'Extra large']] as const).map(([size, label]) => (
+                      <button
+                        key={size}
+                        type="button"
+                        aria-pressed={fontSize === size}
+                        className={fontSize === size ? 'is-on' : ''}
+                        onClick={() => chooseFontSize(size)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <ul>
                   <li>Each day has one hidden place. Today’s subject is shown at the top.</li>
                   <li>Place up to {MAX_PINS} pins on the globe. You start with one clue and unlock more after each pin.</li>
