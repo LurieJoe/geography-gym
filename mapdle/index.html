@@ -15,6 +15,16 @@
             if (ok(t)) mode = t;
           }
         } catch (e) {}
+        try {
+          const store = JSON.parse(localStorage.getItem("geography-gym-profiles-v1") || "null");
+          const profile = store && store.profiles && (store.profiles.find((p) => p.id === store.activeProfileId) || store.profiles[0]);
+          const prefs = (profile && profile.preferences) || {};
+          const sizes = ["s", "m", "l", "xl"];
+          const size = sizes.indexOf(prefs.fontSize) >= 0 ? prefs.fontSize : localStorage.getItem("mapdle:fontSize");
+          if (sizes.indexOf(size) >= 0) document.documentElement.setAttribute("data-font-size", size);
+          const hc = typeof prefs.highContrast === "boolean" ? prefs.highContrast : localStorage.getItem("mapdle:highContrast") === "1";
+          document.documentElement.setAttribute("data-high-contrast", String(hc));
+        } catch (e) {}
         const dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
         document.documentElement.setAttribute("data-theme", mode === "system" ? (dark ? "dark" : "light") : mode);
       })();
@@ -41,11 +51,11 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>Mapdle — The daily geography pin game</title>
     <script defer src="https://cloud.umami.is/script.js" data-website-id="23572d1d-0d3a-4a41-8353-c56748271761" data-domains="geographygym.com"></script>
-  <script type="module" crossorigin src="../assets/mapdle-DhCSihmK.js"></script>
+  <script type="module" crossorigin src="../assets/mapdle-CRUcAU0w.js"></script>
   <link rel="modulepreload" crossorigin href="../assets/preload-helper-BMpKx0AE.js">
   <link rel="modulepreload" crossorigin href="../assets/InteractiveGlobe-CR5mOn3P.js">
   <link rel="stylesheet" crossorigin href="../assets/preload-helper-DjJJCTZ7.css">
-  <link rel="stylesheet" crossorigin href="../assets/mapdle-CgPlq5-Q.css">
+  <link rel="stylesheet" crossorigin href="../assets/mapdle-Dhr9ZmEA.css">
 </head>
   <body>
     <div id="root"><h1 data-seo-h1 style="position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap">Mapdle: the daily geography guessing game</h1></div>
