@@ -1,4 +1,4 @@
-const CACHE_NAME = 'geography-gym-v54'
+const CACHE_NAME = 'geography-gym-v55'
 const APP_SHELL = [
   './',
   './app/',

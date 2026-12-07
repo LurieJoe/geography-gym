@@ -116,6 +116,7 @@ export function InteractiveGlobe({
   zoom,
   onZoomChange,
   borders = false,
+  stateLines = true,
   rivers = false,
   explore = false,
   targetLabel = 'Answer',
@@ -134,6 +135,8 @@ export function InteractiveGlobe({
   onZoomChange?: (scale: number | undefined) => void
   /** Draw country borders and U.S. state lines as the globe is zoomed in, and always once `answered` is true. */
   borders?: boolean
+  /** Set false to leave out state and province lines (Mapdle does this when the answer is a country). Defaults to true. */
+  stateLines?: boolean
   /** Draw the major rivers in blue once zoomed in far enough. */
   rivers?: boolean
   /** Keep the globe turnable and zoomable after `answered` (pins still cannot be placed), with a closer maximum zoom. */
@@ -181,10 +184,10 @@ export function InteractiveGlobe({
 
   const [borderData, setBorderData] = useState<{ countries?: GeoPermissibleObjects; detail?: GeoPermissibleObjects; states?: GeoPermissibleObjects; provinces?: ProvinceTier[] }>({})
   const wantCountries = borders && (answered || scale >= COUNTRY_BORDER_START)
-  const wantStates = borders && (answered || scale >= STATE_BORDER_START)
+  const wantStates = borders && stateLines && (answered || scale >= STATE_BORDER_START)
   const wantDetail = borders && scale >= DETAIL_BORDER_SCALE
   // State and province lines for the rest of the world fade in by zoom (never just because the game is over). Countries with small states appear later, so Europe is not a tangle.
-  const wantProvinces = borders && scale >= STATE_BORDER_START
+  const wantProvinces = borders && stateLines && scale >= STATE_BORDER_START
   useEffect(() => {
     if (!wantCountries || borderData.countries) return
     let live = true
