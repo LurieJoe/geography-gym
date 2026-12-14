@@ -11,7 +11,7 @@ import { applyTheme, readFontSize, readHighContrast, readThemeMode, saveFontSize
 import { LearnPanel, PRACTICE, practiceKeyFor } from './LearnPanel'
 import { PUZZLE_FACTS } from './puzzleFacts'
 import { REGION_NOTES } from './regionNotes'
-import { track } from './analytics'
+import { track, trackInfo } from './analytics'
 import { readSandbox, sandboxSaved } from './sandbox'
 import { MAPDLE_VERSION } from './version'
 import { REGION_KIND, checkInside, preloadRegion } from './regions'
@@ -144,6 +144,12 @@ export default function Mapdle() {
    * card -- a message about a file picked from the stats panel would never
    * have been seen. */
   const [statsFileError, setStatsFileError] = useState('')
+  /* The guide opens by itself on a first visit, which is not the same signal
+   * as choosing to read it, so the two are told apart rather than counted
+   * together. Mount only: a reopen goes through the button. */
+  const autoHelp = useRef(panel === 'help')
+  useEffect(() => { if (autoHelp.current) trackInfo('help_opened', { from: 'auto' }) }, [])
+
   const [coachIntro, setCoachIntro] = useState(true) // the welcome pop-up of the practice round
   const [coachOff, setCoachOff] = useState(false)
   const [coachSeen, setCoachSeen] = useState<Record<string, boolean>>({})
@@ -368,7 +374,7 @@ export default function Mapdle() {
             <ThemeIcon mode={themeMode} />
           </button>
           <button type="button" onClick={() => setPanel('stats')}>Stats</button>
-          <button type="button" onClick={() => setPanel('help')}>How to play</button>
+          <button type="button" onClick={() => { trackInfo('help_opened', { from: 'button' }); setPanel('help') }}>How to play</button>
         </div>
       </header>
 
@@ -529,7 +535,7 @@ export default function Mapdle() {
       </section>
 
       <footer className="mapdle-footer">
-        <a href="./how-to-play/">How to play</a>
+        <a href="./how-to-play/" onClick={() => trackInfo('guide_opened', { from: 'footer' })}>How to play</a>
         <span aria-hidden="true">·</span>
         <a href="https://forms.gle/mRhYSimCSsg96rCs8" target="_blank" rel="noreferrer">Send feedback</a>
         <span aria-hidden="true">·</span>
@@ -608,7 +614,7 @@ export default function Mapdle() {
                   <li>A new puzzle appears every day at midnight.</li>
                 </ul>
                 <p><a className="mapdle-practice-cta" href="?practice=1" onClick={() => track('practice_opened')}>Try a practice round <span aria-hidden="true">→</span></a></p>
-                <p className="mapdle-note"><a href="./how-to-play/">Read the full guide</a> with an example round.</p>
+                <p className="mapdle-note"><a href="./how-to-play/" onClick={() => trackInfo('guide_opened', { from: 'help' })}>Read the full guide</a> with an example round.</p>
                 <label className="mapdle-check">
                   <input
                     type="checkbox"
