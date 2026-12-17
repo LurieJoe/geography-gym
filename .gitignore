@@ -25,3 +25,7 @@ dist-ssr
 
 # Local helper scripts, not part of the app
 *.command
+Operations docs/*.docx
+Operations docs/*.pptx
+Operations docs/*.pdf
+Operations docs/*.xlsx
